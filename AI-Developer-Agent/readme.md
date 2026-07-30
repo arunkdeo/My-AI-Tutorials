@@ -39,8 +39,9 @@ With an approved design, the final phase is development.
 ## ✨ Getting Started with AI-Developer-Agent
 
 1.  **Setup**: Ensure you have Python (or your preferred language) installed. Follow the setup instructions in `package.json` or the relevant environment guide.
-2.  **Execution**: To start a new project, initiate the process by providing the initial specification to the agent system.
-3.  **Iteration**: If changes are needed, do not modify the code directly. Instead, update the original requirement document and restart the workflow from **Step 1**.
+2.  **Rename**: github folder to .github
+3.  **Execution**: To start a new project, initiate the process by providing the initial specification to the agent system.
+4.  **Iteration**: If changes are needed, do not modify the code directly. Instead, update the original requirement document and restart the workflow from **Step 1**.
 
 ---
 *This README is automatically generated/updated by the AI Developer Agent framework.*
