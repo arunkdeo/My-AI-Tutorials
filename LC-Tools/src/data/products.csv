@@ -1,0 +1,9 @@
+product_id,name,category,price,last_updated_on,isAvailable
+P1001,iPhone 15,Mobile,69999,2026-07-15,true
+P1002,Samsung Galaxy S24,Mobile,74999,2026-07-20,true
+P1003,Google Pixel 9,Mobile,79999,2026-07-10,false
+P2001,MacBook Air M3,Laptop,114999,2026-07-25,true
+P2002,Dell XPS 13,Laptop,129999,2026-07-18,true
+P2003,HP Pavilion 14,Laptop,64999,2026-07-12,false
+P3001,Sony WH-1000XM5,Headphones,29999,2026-07-22,true
+P3002,Apple AirPods Pro,Headphones,24999,2026-07-21,true
