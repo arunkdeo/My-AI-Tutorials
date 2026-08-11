@@ -1,0 +1,71 @@
+product_id,product_name,category,price,updated_on
+PROD-00001,Pro Wireless Headphones,Electronics,149.99,2024-03-15 14:22:10
+PROD-00002,Ergonomic Standing Desk,Home & Kitchen,499.50,2025-11-02 08:45:33
+PROD-00003,Eco-Friendly Notebook Journal,Office Products,12.99,2023-07-19 19:04:01
+PROD-00004,Advanced Running Shoes,Clothing,89.95,2026-01-28 11:15:48
+PROD-00005,Ultra Air Fryer,Home & Kitchen,119.00,2024-09-10 16:50:22
+PROD-00006,Portable Yoga Mat,Sports & Outdoors,24.50,2025-04-05 20:30:11
+PROD-00007,Classic Python Programming Guide,Books,45.00,2023-12-01 09:12:05
+PROD-00008,Premium Smartphone,Electronics,699.99,2026-08-05 10:00:00
+PROD-00009,Deluxe Denim Jeans,Clothing,75.00,2024-01-15 08:30:00
+PROD-00010,Smart Coffee Maker,Home & Kitchen,120.50,2025-02-20 16:10:45
+PROD-00011,Advanced Yoga Mat,Sports & Outdoors,35.99,2023-09-01 11:22:33
+PROD-00012,Smartwatch,Electronics,299.00,2024-10-01 14:55:00
+PROD-00013,Compact Blender,Home & Kitchen,85.20,2026-03-15 07:00:00
+PROD-00014,Ultra Sci-Fi Novel,Books,19.99,2025-06-22 12:12:12
+PROD-00015,Premium Dumbbell Set,Sports & Outdoors,199.00,2023-10-10 18:40:00
+PROD-00016,Smart Casual Dress,Clothing,65.00,2024-07-01 09:00:00
+PROD-00017,Essential File Folders,Office Products,5.50,2025-08-01 13:30:00
+PROD-00018,Advanced Vacuum Cleaner,Home & Kitchen,349.99,2026-07-25 15:00:00
+PROD-00019,Portable Gaming Console,Electronics,350.00,2024-05-10 10:05:00
+PROD-00020,Eco-Friendly Hoodie,Clothing,49.99,2023-11-11 17:33:11
+PROD-00021,Wireless Bluetooth Speaker,Electronics,59.99,2024-02-14 11:20:00
+PROD-00022,Heavy-Duty Paper Shredder,Office Products,129.50,2025-05-30 14:15:22
+PROD-00023,Pro Mechanical Pencil,Office Products,8.99,2023-08-21 09:40:10
+PROD-00024,Compact Microwave Oven,Home & Kitchen,189.00,2026-02-18 16:05:44
+PROD-00025,Deluxe Leather Belt,Clothing,34.50,2024-11-09 18:25:00
+PROD-00026,HD 4K Monitor,Electronics,329.99,2025-09-14 10:10:30
+PROD-00027,Smart Sunscreen SPF 50,Beauty & Personal Care,18.50,2024-06-01 07:45:15
+PROD-00028,Ultra Electric Toothbrush,Beauty & Personal Care,79.90,2026-04-12 21:00:00
+PROD-00029,Classic History of World,Books,29.95,2023-05-04 13:50:00
+PROD-00030,Portable Camping Tent,Sports & Outdoors,145.00,2025-07-22 17:30:40
+PROD-00031,Heavy-Duty Desk Pad,Office Products,22.00,2024-04-18 08:15:00
+PROD-00032,Ergonomic Office Chair,Home & Kitchen,259.99,2026-01-05 12:40:00
+PROD-00033,Pro 1000pcs Jigsaw Puzzle,Toys & Games,24.99,2023-12-24 20:10:05
+PROD-00034,Smart Action Figure,Toys & Games,15.75,2025-03-11 15:20:33
+PROD-00035,Eco-Friendly Cotton T-Shirt,Clothing,19.99,2024-08-30 11:00:00
+PROD-00036,Deluxe Non-Stick Frying Pan,Home & Kitchen,42.50,2026-05-19 19:45:12
+PROD-00037,Ultra Remote Control Car,Toys & Games,49.99,2023-10-05 16:30:00
+PROD-00038,Compact Electric Kettle,Home & Kitchen,29.95,2025-10-28 07:15:20
+PROD-00039,HD Security Camera,Electronics,119.00,2024-12-03 22:00:00
+PROD-00040,Essential Face Moisturizer,Beauty & Personal Care,26.00,2026-06-14 10:50:00
+PROD-00041,Wireless Wi-Fi 6 Router,Electronics,89.99,2024-01-22 13:14:15
+PROD-00042,Pro Resistance Bands,Sports & Outdoors,18.50,2025-12-08 17:25:30
+PROD-00043,Deluxe Financial Freedom,Books,21.99,2023-09-18 09:30:00
+PROD-00044,Smart Gel Pens Pack,Office Products,11.25,2026-02-01 14:10:00
+PROD-00045,Heavy-Duty Bicycle Helmet,Sports & Outdoors,54.90,2024-05-25 08:00:00
+PROD-00046,Compact Perfume Spray,Beauty & Personal Care,62.00,2025-04-19 18:45:00
+PROD-00047,Classic Board Game,Toys & Games,31.50,2023-11-28 20:00:00
+PROD-00048,Ultra Hiking Backpack,Sports & Outdoors,95.00,2026-03-30 11:20:10
+PROD-00049,Pro Self-Improvement Guide,Books,16.80,2024-10-14 15:35:00
+PROD-00050,Eco-Friendly Bed Sheets,Home & Kitchen,68.00,2025-01-09 22:15:00
+PROD-00051,Smart Hair Dryer,Beauty & Personal Care,45.99,2024-03-02 10:20:00
+PROD-00052,Portable Water Bottle,Sports & Outdoors,15.00,2025-06-18 16:05:00
+PROD-00053,Deluxe Whiteboard Markers,Office Products,9.75,2023-08-12 08:30:15
+PROD-00054,Compact Drone for Kids,Toys & Games,88.00,2026-01-14 19:10:00
+PROD-00055,HD Tablet 10-inch,Electronics,210.00,2024-11-20 14:00:00
+PROD-00056,Pro Winter Jacket,Clothing,129.99,2025-10-03 11:45:30
+PROD-00057,Ultra Cookbook Recipes,Books,27.50,2023-06-25 12:00:00
+PROD-00058,Essential Desk Organizer,Office Products,18.99,2026-04-02 09:15:00
+PROD-00059,Classic Golf Balls 12-Pack,Sports & Outdoors,29.99,2024-07-11 17:50:00
+PROD-00060,Heavy-Duty Treadmill,Sports & Outdoors,799.00,2025-02-14 20:30:00
+PROD-00061,Ergonomic Beard Trimmer,Beauty & Personal Care,39.95,2024-09-08 13:25:10
+PROD-00062,Smart Building Blocks Set,Toys & Games,34.99,2026-03-05 10:00:00
+PROD-00063,Compact Stapler Set,Office Products,7.50,2023-10-30 15:40:00
+PROD-00064,Deluxe Data Science Handbook,Books,49.99,2025-08-27 18:20:00
+PROD-00065,Pro Casual Sweatshirt,Clothing,38.00,2024-12-19 11:10:00
+PROD-00066,Ultra Bluetooth Earbuds,Electronics,69.50,2026-05-01 08:00:00
+PROD-00067,HD Smart TV 55-inch,Electronics,449.00,2023-07-04 16:45:00
+PROD-00068,Essential Facial Cleanser,Beauty & Personal Care,14.25,2025-05-12 12:30:00
+PROD-00069,Portable Art Craft Kit,Toys & Games,21.00,2024-04-03 19:15:00
+PROD-00070,Classic Tennis Racket,Sports & Outdoors,64.99,2026-02-22 14:50:00
