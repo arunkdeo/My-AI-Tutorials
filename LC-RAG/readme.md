@@ -13,6 +13,19 @@ web application -> FastAPI REST / GraphQL -> guarded RAG service -> Ollama LLM
 
 The application creates one read-safe FAISS service during startup from the source **knowledge_base/{text,pdfs}**. Query data, retrieved context, prompts, and responses are local to each request. FAISS reads and index replacement are protected by a lock, preventing a request from observing a partially rebuilt index.
 
+## Workflow Sequences - 
+
+## Architecture Diagrams-
+### Data Ingestion -
+<p align="center">
+  <img src="RAG-Data Ingestion Flow.png" alt="RAG-Data Ingestion Flow" width="600">
+</p>
+
+### RAG Processing
+<p align="center">
+  <img src="RAG - Query Response Flow.png" alt="RAG - Query Response Flow" width="600">
+</p>
+
 ## Prerequisites
 
 - Python 3.12+ (3.14 may not yet be supported by all FAISS binary distributions)
