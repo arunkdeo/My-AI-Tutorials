@@ -1,48 +1,34 @@
-from typing import List, Any
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_ollama import OllamaEmbeddings
-import numpy as np
+from typing import Any
 import logging
+import numpy as np
+from langchain_ollama import OllamaEmbeddings
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 
-class EmbeddingPipeline:      
-    """
-        Define Constructor with all required parameters.
-    """
-    def __init__(self, model_name: str = 'nomic-embed-text:latest', chunk_size: int= 1000, chunk_overlap: int = 100):
-        self.model = OllamaEmbeddings(
-                    base_url="http://127.0.0.1:11434",
-                    model="nomic-embed-text"
-                )
+class EmbeddingPipeline:
+    def __init__(self, model_name: str, base_url: str, chunk_size: int, chunk_overlap: int):
+        self.model = OllamaEmbeddings(base_url=base_url, model=model_name)
+        self.model_name = model_name
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
-        self.logger = logging.getLogger('EmbeddingPipeline') 
-        self.logger.info(f'Loaded embedding model: {model_name}')
+        self.logger = logging.getLogger(__name__)
 
-
-    def chunk_knowledge_document(self, documents: List[Any])-> List[Any]:
+    def chunk_knowledge_document(self, documents: list[Any]) -> list[Any]:
         splitter = RecursiveCharacterTextSplitter(
-            chunk_size = self.chunk_size,
-            chunk_overlap = self.chunk_overlap,
-            length_function = len,
-            separators=['\n\n', '\n', ' ', ''],
+            chunk_size=self.chunk_size,
+            chunk_overlap=self.chunk_overlap,
+            length_function=len,
+            separators=["\n\n", "\n", " ", ""],
         )
         chunks = splitter.split_documents(documents)
-        self.logger.info(f'Splited {len(documents)} docs into chunks: {len(chunks)}')
-        self.logger.info(f'Chunking completed with size: {len(chunks)}')
+        self.logger.info("Split %d documents into %d chunks", len(documents), len(chunks))
         return chunks
 
-
-    def embed_chunks(self, chunks: List[Any]) -> np.ndarray:
-        texts = [chunk.page_content for chunk in chunks]
-        self.logger.info(f"embed_chunks: Number of chunks: {len(chunks)}, Number of texts: {len(texts)}")
-        if len(texts) > 0:
-            self.logger.info(f"embed_chunks: First text sample: {texts[0][:100]}")
-        self.logger.debug(f'Generating embeddings for {len(texts)} chunks...')
-        
-        embeddings = self.model.embed_documents(texts=texts)
-        self.logger.info(f"embeddings type: {type(embeddings)}, length: {len(embeddings)}")
-        
-        embeddings = np.array(embeddings)
-        self.logger.info(f"After np.array - shape: {embeddings.shape}, dtype: {embeddings.dtype}")        
-        return embeddings
+    def embed_chunks(self, chunks: list[Any]) -> np.ndarray:
+        if not chunks:
+            raise ValueError("Cannot embed an empty document collection.")
+        self.logger.info("Generating embeddings for %d chunks using model=%s", len(chunks), self.model_name)
+        embeddings = self.model.embed_documents([chunk.page_content for chunk in chunks])
+        result = np.asarray(embeddings, dtype=np.float32)
+        self.logger.info("Embedding generation complete vectors=%d dimensions=%d", result.shape[0], result.shape[1])
+        return result

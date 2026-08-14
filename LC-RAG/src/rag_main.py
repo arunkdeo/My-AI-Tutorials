@@ -1,77 +1,101 @@
-import os
-import sys
-from pathlib import Path
-import logging.config
-import yaml
-from langchain_ollama.chat_models import ChatOllama
-from knowledge.knowledge_store import FaissKnowledgeStoreManager
+"""RAG service and optional local CLI."""
+import logging
+import threading
+from dataclasses import dataclass
+from typing import Any
+
+from langchain_ollama import ChatOllama
+from filelock import FileLock
+
+from config import Settings
+from logging_setup import setup_logging
 from knowledge.builder.knowledge_builder import (
-    load_text_knowledge,
-    load_pdf_knowledge,    
-)
-from utils.embedings import EmbeddingPipeline
+    load_knowledge_file, 
+    load_pdf_knowledge, 
+    load_text_knowledge
+    )
+from knowledge.knowledge_store import FaissKnowledgeStoreManager
+from security import InputGuard, build_rag_prompt
 
 
-# Adds the 'src' directory to the system path
-# sys.path.append(str(Path(__file__).resolve().parent / "src"))
+@dataclass(frozen=True)
+class RAGResponse:
+    answer: str
+    sources: list[dict[str, Any]]
 
-
-def setup_logging():
-    config_path = Path("LC-RAG/config/logging_config.yaml").resolve()
-    print(f"looger: {config_path}")
-    # Ensure log directory exists so RotatingFileHandler doesn't fail
-    os.makedirs("../logs", exist_ok=True)
-
-    if os.path.exists(config_path):
-        with open(config_path, "r") as f:
-            config = yaml.safe_load(f)
-        logging.config.dictConfig(config)
-    else:
-        logging.basicConfig(level=logging.INFO)
-        logging.warning(f"Config file '{config_path}' not found. Fallback to basicConfig.")
-
-# Call once at application entry point
-setup_logging()
 
 class RAGRetriever:
-    def __init__(self, datastore_location: str, embedding_model: str= 'nomic-embed-text:latest', llm_model: str='llama3.2:latest'):
-        self.faiss_store = FaissKnowledgeStoreManager(datastore_location=datastore_location, embedding_model=embedding_model)
-        self.logger = logging.getLogger('RAGRetriever')
-        # Load or build vectorstore
-        faiss_path = os.path.join(datastore_location, "faiss.index")
-        meta_path = os.path.join(datastore_location, "metadata.pkl")
-        
-        if not (os.path.exists(faiss_path) and os.path.exists(meta_path)):
-            documents = []
-            docs = load_text_knowledge("LC-RAG/knowledge_base/text") # Make sure text docs are present at this location and reachable
-            documents.extend(docs)
-            docs = load_pdf_knowledge("LC-RAG/knowledge_base/pdfs") # Make sure PDF docs are present at this location and reachable
-            documents.extend(docs)
-            # Other type of File or Database based Knowledge base can be added here.
-            self.faiss_store.build_embedding_from_docs(documents)            
-        else:
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.logger = logging.getLogger(__name__)
+        self.guard = InputGuard(settings.max_query_chars)
+        self._rebuild_lock = threading.Lock()
+        self.faiss_store = FaissKnowledgeStoreManager(
+            settings.vector_store_dir, settings.embedding_model, settings.ollama_base_url,
+            settings.chunk_size, settings.chunk_overlap,
+        )
+        self._process_ingestion_lock = FileLock(str(settings.vector_store_dir / "ingestion.lock"), timeout=300)
+        if self.faiss_store.exists():
+            self.logger.info("Existing vector store found; loading from %s", settings.vector_store_dir)
             self.faiss_store.load()
-        
-        self.llm = ChatOllama(model=llm_model)
-        self.logger.info(f"Ollama LLM initialized: {llm_model}")
+        else:
+            self.logger.info("No vector store found; building initial index")
+            self.rebuild_index()
+        self.llm = ChatOllama(base_url=settings.ollama_base_url, model=settings.llm_model)
+        self.logger.info("RAG service initialized embedding_model=%s llm_model=%s", settings.embedding_model, settings.llm_model)
 
-    def retrieve_and_summarize(self, user_query:str, top_k: int=5):
-        results = self.faiss_store.query(user_query, top_k=top_k);
-        texts = [r["metadata"].get("text", "") for r in results if r["metadata"]]
-        context = "\n\n".join(texts)
-        if not context:
-            return "No relevant documents found. Please check if file knowledge base path is correctly configured."
-        prompt = f"""Summarize the following context for the query: '{user_query}'\n\nContext:\n{context}\n\nSummary:"""
-        response = self.llm.invoke([prompt])
-        return response.content
+    def rebuild_index(self) -> None:
+        # Avoid wasteful simultaneous rebuilds. Queries continue against the prior complete index.
+        with self._rebuild_lock, self._process_ingestion_lock:
+            self.logger.info("Starting full knowledge-base index rebuild")
+            documents = load_text_knowledge(self.settings.text_dir)
+            documents.extend(load_pdf_knowledge(self.settings.pdf_dir))
+            self.faiss_store.build_embedding_from_docs(documents)
+            self.logger.info("Full knowledge-base index rebuild complete documents=%d", len(documents))
+
+    def add_knowledge_file(self, file_type: str, file_location: str) -> int:
+        """Add an explicitly requested file to the active vector store."""
+        with self._rebuild_lock, self._process_ingestion_lock:
+            self.logger.info("Starting incremental ingestion file_type=%s", file_type.upper())
+            documents = load_knowledge_file(file_location, file_type)
+            self.logger.info(f'Received : {len(documents)} to ingest into dataset.')
+            chunks_added = self.faiss_store.add_documents(documents)
+            self.logger.info("Incremental ingestion complete documents=%d chunks=%d", len(documents), chunks_added)
+            return chunks_added
+
+    def retrieve_and_summarize(self, user_query: str, top_k: int | None = None) -> RAGResponse:
+        query = self.guard.validate(user_query)
+        self.logger.info("Retrieving context for guarded query (query_chars=%d)", len(query))
+        results = self.faiss_store.query(query, top_k=top_k or self.settings.default_top_k)
+        if not results:
+            self.logger.info("No retrieval results found")
+            return RAGResponse("I don't know based on the provided knowledge base.", [])
+        context_parts: list[str] = []
+        used_sources: list[dict[str, Any]] = []
+        remaining = self.settings.max_context_chars
+        for result in results:
+            text = result["metadata"]["text"][:remaining]
+            if not text:
+                break
+            context_parts.append(text)
+            remaining -= len(text)
+            metadata = result["metadata"]
+            # Do not expose absolute server filesystem paths through the public API.
+            used_sources.append({"file_name": metadata.get("file_name", ""), "page": metadata.get("page"),
+                                 "distance": result["distance"]})
+            if remaining <= 0:
+                break
+        response = self.llm.invoke(build_rag_prompt(query, "\n\n---\n\n".join(context_parts)))
+        self.logger.info("Generated grounded response sources=%d context_chars=%d", len(used_sources),
+                         self.settings.max_context_chars - remaining)
+        return RAGResponse(str(response.content), used_sources)
+
 
 if __name__ == "__main__":
-    # RUN THIS APP FROM >python LC-RAG\src\rag_main.py
-    rag_search = RAGRetriever("faiss-database")
-        
-    while True:
-        query = input("\n\nType your query here (Type Exit/bye to quite):")
-        if query.lower() in ['exit', 'bye']:
-            break;
-        summary = rag_search.retrieve_and_summarize(query, top_k=3)
-        print("\n\nSummary:", summary)
+    setup_logging()
+    service = RAGRetriever(Settings())
+    while (query := input("Query (or 'exit'): ").strip()).lower() not in {"exit", "bye"}:
+        try:
+            print("\n", service.retrieve_and_summarize(query).answer)
+        except Exception as exc:
+            print(f"Request failed: {exc}")

@@ -1,216 +1,127 @@
-# LC-RAG: Local RAG Pipeline with LangChain, Ollama & FAISS
+# LC-RAG
 
-`LC-RAG` is a Python-based Retrieval-Augmented Generation (RAG) system designed to run locally. It extracts knowledge from local **PDF** and **text documents**, splits and embeds them using Ollama's `nomic-embed-text` model, indexes vectors in a local FAISS database, and uses Ollama's `llama3.2` LLM to provide context-aware responses and summaries to user queries.
+LC-RAG is a local Retrieval-Augmented Generation service using Ollama, LangChain, and FAISS. It ingests local text and PDFs, creates embeddings, retrieves relevant chunks, and exposes the result through REST and GraphQL.
 
----
+> This is production-oriented application scaffolding, not a complete security boundary. Deploy behind TLS, an API gateway, centralized rate limiting, and managed secrets before exposing it publicly.
 
-## 🌟 Key Features
-
-- **Multi-Format Knowledge Ingestion**: Automatically loads raw text (`.txt`) and PDF (`.pdf`) documents.
-- **Text Chunking Pipeline**: Uses `RecursiveCharacterTextSplitter` for semantic document chunking.
-- **Local Vector Embeddings**: Uses Ollama's `nomic-embed-text` embedding model for fast, local vector generation.
-- **FAISS Vector Store Manager**: Indexes embeddings in a FAISS (`IndexFlatL2`) store with automatic disk persistence (`faiss.index` & `metadata.pkl`).
-- **Local LLM Summarization**: Generates query responses using Ollama (`llama3.2`).
-- **Interactive CLI Interface**: Real-time terminal interface for questioning the RAG system.
-- **Configurable Logging**: YAML-configured structured logging using Python's `logging.config.dictConfig` with rotating file logs (`../logs/app.log`).
-
----
-
-## 🏗️ System Architecture
-
-### Component Diagram
-
-The component diagram below shows how modules, local storage, and external local LLM services interact:
-
-```mermaid
-graph TD
-    subgraph UI ["User Interface"]
-        CLI["CLI Interface\n(rag_main.py)"]
-    end
-
-    subgraph Core ["RAG Core Modules"]
-        RAG["RAGRetriever\n(rag_main.py)"]
-        KB["Knowledge Builder\n(knowledge/builder/knowledge_builder.py)"]
-        EP["Embedding Pipeline\n(utils/embedings.py)"]
-        FKM["Faiss Knowledge Store Manager\n(knowledge/knowledge_store.py)"]
-    end
-
-    subgraph Storage ["Local Storage & Knowledge Base"]
-        KBase["Knowledge Base Files\n(knowledge_base/text, knowledge_base/pdfs)"]
-        FAISS["FAISS Index & Metadata\n(faiss-database/faiss.index & metadata.pkl)"]
-        Logs["Rotating Log Files\n(../logs/app.log)"]
-    end
-
-    subgraph External ["Local Ollama Service"]
-        OllamaEmb["Ollama Embeddings\n(nomic-embed-text)"]
-        OllamaLLM["ChatOllama LLM\n(llama3.2)"]
-    end
-
-    CLI --> RAG
-    RAG --> KB
-    RAG --> FKM
-    RAG --> OllamaLLM
-    KB --> KBase
-    FKM --> EP
-    FKM --> FAISS
-    EP --> OllamaEmb
-    RAG --> Logs
-```
-
----
-
-## 🔄 Execution Workflow
-
-### Data Ingestion Flow -
-<p align="center">
-  <img src="RAG-Data Ingestion Flow.png" alt="RAG-Data Ingestion Flow.png" width="400">
-</p>
-
-### Query Response - Retrieval and Augmented Response Generation Flow
-<p align="center">
-  <img src="RAG - Query Response Flow.png" alt="RAG - Query Response Flow.png" width="400">
-</p>
-
-### End-to-End Workflow Diagram
-
-The sequence diagram illustrates initialization, index building/loading, and query processing flow:
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User
-    participant Main as rag_main.py (RAGRetriever)
-    participant KB as Knowledge Builder
-    participant Store as Faiss Knowledge Store
-    participant Pipe as Embedding Pipeline
-    participant Ollama as Ollama Service
-    participant FAISS as FAISS Index File
-
-    rect rgb(240, 248, 255)
-        note over Main, FAISS: Application Initialization & Vector Store Setup
-        Main->>Main: setup_logging() (load logging_config.yaml)
-        Main->>Store: Initialize FaissKnowledgeStoreManager
-        alt Index files exist (faiss.index & metadata.pkl)
-            Store->>FAISS: Load index & metadata from disk
-        else Index files missing
-            Main->>KB: load_text_knowledge() & load_pdf_knowledge()
-            KB-->>Main: Return loaded raw documents
-            Main->>Store: build_embedding_from_docs(documents)
-            Store->>Pipe: chunk_knowledge_document(documents)
-            Pipe-->>Store: Return document chunks
-            Store->>Pipe: embed_chunks(chunks)
-            Pipe->>Ollama: Generate embeddings via OllamaEmbeddings
-            Ollama-->>Pipe: Return numerical vector embeddings
-            Pipe-->>Store: Return NumPy float32 array
-            Store->>FAISS: Add vectors & metadata, save to disk
-        end
-    end
-
-    rect rgb(255, 250, 240)
-        note over User, Ollama: Interactive Search & Summarization Loop
-        loop Interactive CLI
-            User->>Main: Enter query
-            Main->>Store: query(user_query, top_k=3)
-            Store->>Ollama: embed_query(user_query)
-            Ollama-->>Store: Query vector
-            Store->>FAISS: L2 Similarity Search
-            FAISS-->>Store: Top-K matching chunks & metadata
-            Store-->>Main: Return search results
-            Main->>Main: Construct summary prompt with context
-            Main->>Ollama: Invoke ChatOllama (llama3.2)
-            Ollama-->>Main: Generated summary response
-            Main-->>User: Display summary response in console
-        end
-    end
-```
-
----
-
-## 📁 Directory Structure
+## Architecture
 
 ```text
-LC-RAG/
-├── config/
-│   └── logging_config.yaml         # YAML logging configuration
-├── knowledge_base/
-│   ├── pdfs/                       # Directory for PDF files
-│   └── text/                       # Directory for text files (.txt)
-│       └── machin-learning.txt
-├── src/
-│   ├── rag_main.py                 # RAGRetriever & main CLI execution entry point
-│   ├── knowledge/
-│   │   ├── __init__.py
-│   │   ├── knowledge_store.py      # FAISS Vector Store Manager
-│   │   └── builder/
-│   │       ├── __init__.py
-│   │       └── knowledge_builder.py# Loaders for text and PDF documents
-│   └── utils/
-│       ├── __init__.py
-│       └── embedings.py            # Text splitter & Embedding pipeline
-└── readme.md                       # Documentation
+knowledge_base/{text,pdfs} -> chunking -> Ollama embeddings -> FAISS + metadata.json
+web application -> FastAPI REST / GraphQL -> guarded RAG service -> Ollama LLM
 ```
 
----
+The application creates one read-safe FAISS service during startup from the source **knowledge_base/{text,pdfs}**. Query data, retrieved context, prompts, and responses are local to each request. FAISS reads and index replacement are protected by a lock, preventing a request from observing a partially rebuilt index.
 
-## 🛠️ Components Overview
+## Prerequisites
 
-### 1. `src/rag_main.py`
-- Entry point for the RAG application.
-- Configures rotating logging (`../logs/app.log`).
-- Instantiates `RAGRetriever`, which loads documents, triggers vector embedding generation, and handles query requests.
-- Contains the interactive CLI query loop.
-
-### 2. `src/knowledge/builder/knowledge_builder.py`
-- `load_pdf_knowledge(pdf_dir)`: Loads all `.pdf` files recursively using LangChain's `PyPDFLoader`.
-- `load_text_knowledge(knowledge_path)`: Loads all `.txt` files recursively using LangChain's `TextLoader`.
-
-### 3. `src/utils/embedings.py`
-- `EmbeddingPipeline`:
-  - `chunk_knowledge_document()`: Splits documents into chunks using `RecursiveCharacterTextSplitter` (chunk size: 1000, overlap: 100).
-  - `embed_chunks()`: Generates embedding vectors via Ollama (`nomic-embed-text`).
-
-### 4. `src/knowledge/knowledge_store.py`
-- `FaissKnowledgeStoreManager`:
-  - Builds and maintains the FAISS L2 index (`faiss.IndexFlatL2`).
-  - `save()` / `load()`: Handles index persistence (`faiss.index`) and metadata storage (`metadata.pkl`).
-  - `query()`: Executes vector distance search and retrieves top-k relevant context chunks.
-
----
-
-## 📋 Prerequisites & Setup
-
-### 1. Ollama Installation & Model Setup
-Ensure [Ollama](https://ollama.com/) is installed and running locally (`http://127.0.0.1:11434`), then pull the required models:
+- Python 3.12+ (3.14 may not yet be supported by all FAISS binary distributions)
+- A running [Ollama](https://ollama.com/) server
+- The local models:
 
 ```bash
 ollama pull nomic-embed-text
 ollama pull llama3.2
 ```
 
-### 2. Python Environment & Dependencies
-Install required Python packages:
+## Install and run locally
+
+From the project root:
 
 ```bash
-pip install langchain langchain-ollama langchain-community faiss-cpu pypdf pyyaml numpy
+python -m venv .venv
+.venv\Scripts\activate                 # Windows PowerShell
+pip install -r requirements.txt
+Copy-Item .env.example .env
+uvicorn --app-dir src api:app --host 127.0.0.1 --port 8000
 ```
 
----
+The first startup builds `data/vector_store/faiss.index` and `metadata.json` from `knowledge_base/text` and `knowledge_base/pdfs`. Later startups load them. Delete that directory only when you deliberately want to rebuild after changing source files.
 
-## 🚀 How to Run
+Set `LC_RAG_OLLAMA_BASE_URL=http://127.0.0.1:11434` when running the API directly on the host. Docker typically needs `http://host.docker.internal:11434`.
 
-1. Place your knowledge base files in `LC-RAG/knowledge_base/text/` or `LC-RAG/knowledge_base/pdfs/`.
-2. Run the application from the root project folder:
+## API
+
+`GET /healthz` returns the process health status.
+
+### REST
 
 ```bash
-python LC-RAG/src/rag_main.py
+curl -X POST http://127.0.0.1:8000/v1/query \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: replace-with-a-long-random-secret" \
+  -d '{"query":"What is machine learning?", "top_k":3}'
 ```
 
-3. Type your query in the terminal prompt.
-4. Type `exit` or `bye` to terminate the application.
+The response contains `answer` and `sources` (filename, page, and FAISS distance). Absolute server paths are never returned.
 
-### Future enhancements 
-- Adding knowledge buildign capability from **CSV**, **JSON**, **Database**, **WEB Search**, **Confluence** is possible.
-- Security Guradrails likes - Prompt ingection or Jail break are missing, those can be added.
+### GraphQL
 
-### Not Production Ready.
-- Current version of implementaion is not a production ready, it is just for learning and demo purpose.
+Open `http://127.0.0.1:8000/graphql/` for the built-in GraphQL console, or send:
+
+```graphql
+query {
+  ask(query: "What is machine learning?", topK: 3) {
+    answer
+    sources { fileName page distance }
+  }
+}
+```
+
+When `LC_RAG_API_KEY` is configured, pass it as an `X-API-Key` HTTP header for either API. The index rebuild endpoint requires the separate `LC_RAG_ADMIN_API_KEY` / `X-Admin-API-Key` pair and remains disabled until it is configured.
+
+The console is intentionally self-contained: it does not load JavaScript from a public CDN, so it works on restricted corporate networks. If you prefer the full GraphiQL IDE, host its static assets internally and point a reverse-proxy route at those assets.
+
+## Incremental knowledge ingestion CLI
+
+Install the project once in the active environment to make the command available:
+
+```bash
+pip install -e .
+```
+
+Add a supported file directly to the existing FAISS datastore without rebuilding the whole knowledge base:
+
+```powershell
+UpdateKnowledgeStore --file-type=PDF --file-location="E:\path\Input\Machine learning Interview Question.pdf"
+UpdateKnowledgeStore --file-type=CSV --file-location="E:\path\Input\orders.csv"
+UpdateKnowledgeStore --file-type=TXT --file-location="E:\path\Input\notes.txt"
+```
+
+The command validates that the location exists and matches the declared type, chunks and embeds the file, then atomically appends the resulting chunks to `LC_RAG_VECTOR_STORE_DIR`. An inter-process lock serializes CLI and API-triggered rebuilds. The API can continue reading the previous complete index while the command creates embeddings; it automatically reloads the new on-disk index on a subsequent query once the update completes. PDF and TXT ingest text content; CSV is ingested one row per document using LangChain's `CSVLoader`.
+
+The CLI requires Ollama to be running and reachable at `LC_RAG_OLLAMA_BASE_URL` (default: `http://127.0.0.1:11434`) with the configured embedding model installed. If it reports a connection failure, run `ollama serve`, then confirm availability with `ollama list` before retrying.
+
+## Security controls included
+
+- Request-size and `top_k` bounds.
+- Basic prompt-injection pattern rejection before retrieval.
+- A structured prompt that treats both query and retrieved documents as untrusted data, refuses prompt disclosure, and requires answers grounded in context.
+- A context-size limit to contain model input and cost/latency.
+- Optional API-key verification and opt-in CORS origins (no wildcard CORS default).
+- Process-local per-client rate limiting and request IDs.
+- JSON metadata rather than unsafe `pickle` loading.
+- Atomic vector-store writes and metadata/index consistency validation.
+
+For a scaled deployment, replace the in-memory limiter with an API-gateway or Redis-backed limit, use OAuth/JWT or a secrets-managed key provider, place Ollama on a private network, restrict outbound network access, and send logs/metrics to centralized observability. Do not place secrets in `.env` in a production image.
+
+## Configuration
+
+All settings are environment variables prefixed with `LC_RAG_`. See `.env.example`. Important values include `DATA_DIR`, `VECTOR_STORE_DIR`, model names, `MAX_QUERY_CHARS`, `MAX_CONTEXT_CHARS`, `API_KEY`, and `ALLOWED_ORIGINS`.
+
+## Test
+
+```bash
+pytest -q
+```
+
+The tests cover the guardrail behavior without requiring Ollama. Integration testing requires a live Ollama service and the selected models. Use `POST /v1/admin/reindex` (authenticated) after intentionally changing the knowledge base; active requests continue using the previous complete index until the new one is ready.
+
+## Container
+
+```bash
+docker build -t lc-rag .
+docker run --rm -p 8000:8000 --env-file .env lc-rag
+```
+
+Mount `knowledge_base` and `data/vector_store` as volumes for persistent documents and indexes in a real deployment.

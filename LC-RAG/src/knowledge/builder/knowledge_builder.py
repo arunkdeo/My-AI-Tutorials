@@ -1,62 +1,60 @@
 from pathlib import Path
-from typing import List, Any
-from langchain_community.document_loaders import (
-    PyPDFLoader, 
-    TextLoader,
-    )
+from typing import Any
 import logging
+from langchain_community.document_loaders import CSVLoader, PyPDFLoader, TextLoader
+
+logger = logging.getLogger(__name__)
 
 
-logger = logging.getLogger("KnowledgeBuilder")
-
-def load_pdf_knowledge(pdf_dir: str) -> List[Any]:
-    """
-    Load all the knowledge present in the PDF files.
-
-    """
-    pdf_dir_path = Path(pdf_dir).resolve()
-    logger.info(f'PDF File directory path: {pdf_dir_path}')
-    logger.info(f'Resolved path: {pdf_dir_path}')
-    logger.info(f'Path exists: {pdf_dir_path.exists()}')
-
-    # Store all PDFs here
-    pdf_documents = []
-    pdf_files = list(pdf_dir_path.glob('**/*.pdf'))  # Convert to list to see count
-    logger.info(f'Found {len(pdf_files)} PDF files')
-    for pdf_file in pdf_files:
-        logger.info(f'Processing PDF: {pdf_file}')
-        logger.debug(f'Loading Knowledge from file: {pdf_file.name}')  # Fixed bug
+def _load_files(directory: Path, suffix: str, loader_type: type) -> list[Any]:
+    if not directory.exists():
+        logger.warning("Knowledge directory does not exist: %s", directory)
+        return []
+    documents: list[Any] = []
+    for file_path in directory.rglob(f"*{suffix}"):
         try:
-            logger.debug(f'Loading PDF file: {pdf_file.name}')
-            pdf_loader = PyPDFLoader(str(pdf_file))
-            loaded_file = pdf_loader.load()
-            logger.info(f'Loaded {len(loaded_file)} pages from {pdf_file.name}')
-            pdf_documents.extend(loaded_file)
-            logger.debug(f'PDF file: {pdf_file.name} : Loaded Sucessfully')
-        except Exception as ex:
-            logger.error(f'Failed to load PDF file: {pdf_file.name} with Exception: {ex}')
+            loaded = loader_type(str(file_path)).load()
+            for document in loaded:
+                document.metadata["source"] = str(file_path)
+                document.metadata["file_name"] = file_path.name
+            documents.extend(loaded)
+        except Exception:
+            logger.exception("Failed to load knowledge file: %s", file_path)
+    logger.info("Loaded %d documents from %s", len(documents), directory)
+    return documents
 
-    logger.info(f'Total documents loaded: {len(pdf_documents)}')
-    return pdf_documents
 
-def load_text_knowledge(knowledge_path: str) -> List[Any]:
-    """
-    Load all the knoweledge present in Text Files in a given directory.
-    """
-    document = []
-    text_dir_path = Path(knowledge_path).resolve()
-    logger.info(f'Text File Directory Path: {text_dir_path}')
-    logger.info(f'Path exists: {text_dir_path.exists()}')
-    logger.info(f'Loading Knowledge from Text file paths: {text_dir_path}')        
-    text_files = list(text_dir_path.glob('**/*.txt'))    
-    for file in text_files:
-        logger.debug(f'Loading Knowledge from file: {file}')
-        try:
-            text_loader = TextLoader(str(file))
-            file_data = text_loader.load()
-            logger.debug(f'Loaded {len(file_data)} from text knowledge from : {file}')
-            document.extend(file_data)
-        except Exception as ex:
-            logger.error(f'Failed to load knowledge from file: {file} due to: {ex}')
+def load_pdf_knowledge(pdf_dir: str | Path) -> list[Any]:
+    return _load_files(Path(pdf_dir), ".pdf", PyPDFLoader)
 
-    return document
+
+def load_text_knowledge(knowledge_path: str | Path) -> list[Any]:
+    return _load_files(Path(knowledge_path), ".txt", TextLoader)
+
+
+def load_knowledge_file(file_path: str | Path, file_type: str) -> list[Any]:
+    """Load one explicitly selected file for incremental ingestion."""
+    path = Path(file_path).expanduser().resolve()
+    normalized_type = file_type.upper()
+    loaders: dict[str, tuple[str, type]] = {
+        "PDF": (".pdf", PyPDFLoader),
+        "CSV": (".csv", CSVLoader),
+        "TXT": (".txt", TextLoader),
+        "TEXT": (".txt", TextLoader),
+    }
+    if normalized_type not in loaders:
+        raise ValueError("Unsupported file type. Use PDF, CSV, or TXT.")
+    suffix, loader_type = loaders[normalized_type]
+    if not path.is_file():
+        raise FileNotFoundError(f"Knowledge file was not found: {path}")
+    if path.suffix.lower() != suffix:
+        raise ValueError(f"file-type {normalized_type} requires a {suffix} file.")
+    try:
+        documents = loader_type(str(path)).load()
+    except Exception as exc:
+        raise ValueError(f"Could not load {path.name}: {exc}") from exc
+    for document in documents:
+        document.metadata["source"] = str(path)
+        document.metadata["file_name"] = path.name
+    logger.info("Loaded %d documents from %s", len(documents), path)
+    return documents
